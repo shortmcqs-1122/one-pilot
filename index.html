@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>(One Pilot)</title>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+<!-- SORTABLEJS LIBRARY FOR DRAG & DROP -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+<style>
+  /* Reset & base */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #fff;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    color: #374151;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+    overflow-y: scroll;
+  }
+  .app-container { max-width: 1200px; margin: 32px auto 64px; padding: 0 24px; }
+
+  /* Header */
+  header.bookmarks-header { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5e5e5; padding-bottom: 16px; margin-bottom: 24px; }
+  header.bookmarks-header > * { flex: 1 1 180px; min-width: 150px; max-width: 320px; }
+  
+  /* --- RESTORED ORIGINAL HEADING STYLE --- */
+  header.bookmarks-header h1 {
+    font-weight: 700;
+    font-size: 2.5rem;
+    color: #111827;
+    flex: 2 1 400px;
+    margin: 0;
+    min-width: 250px;
+  }
+  
+  header.bookmarks-header label { display: block; font-weight: 500; margin-bottom: 6px; color: #4b5563; font-size: 0.875rem; }
+
+  /* Tabs Styling */
+  .tabs-nav { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e5e5e5; margin-bottom: 32px; flex-wrap: wrap; }
+  .tab-button {
+    position: relative; padding: 12px 36px 12px 24px; cursor: grab;
+    border: none; background-color: transparent; font-size: 1rem;
+    font-weight: 600; color: #6b7280; border-bottom: 3px solid transparent;
+    transition: color 0.3s ease, border-color 0.3s ease; white-space: nowrap;
+  }
+  .tab-button:active { cursor: grabbing; }
+  .tab-button:hover { color: #111827; }
+  .tab-button.active { color: #6366f1; border-bottom-color: #6366f1; }
+  
+  .delete-tab-btn {
+    position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+    font-size: 1.2rem; line-height: 1; padding: 2px 4px; border-radius: 50%;
+    color: #9ca3af; opacity: 0; transition: all 0.2s; cursor: pointer;
+  }
+  .tab-button:hover .delete-tab-btn { opacity: 1; }
+  .delete-tab-btn:hover { background-color: #ef4444; color: white; }
+  .tab-button .tab-name { padding-right: 5px; } 
+  .tab-edit-input {
+    font-size: 1rem; font-weight: 600; border: 1px solid #6366f1;
+    border-radius: 4px; padding: 2px 6px; width: 120px;
+    font-family: inherit; outline: none;
+  }
+
+  #addTabBtn { font-size: 1.5rem; font-weight: bold; padding: 4px 12px; border-radius: 8px; background-color: #f3f4f6; color: #4b5563; cursor: pointer; border: none; }
+  #addTabBtn:hover { background-color: #e5e7eb; }
+
+  /* Inputs */
+  input[type="text"], input[type="url"], input[type="search"] { width: 100%; padding: 10px 14px; font-size: 1rem; border: 1.5px solid #d1d5db; border-radius: 0.5rem; transition: border-color 0.3s ease; outline-offset: 2px; outline-color: #6366f1; }
+  input:focus { border-color: #6366f1; }
+
+  /* Add Bookmark Button */
+  button#addBookmarkBtn { background: linear-gradient(135deg, #6366f1, #818cf8); border: none; color: #fff; font-weight: 600; font-size: 1rem; padding: 14px 28px; border-radius: 0.75rem; cursor: pointer; transition: box-shadow 0.3s ease; flex: none; white-space: nowrap; }
+  button#addBookmarkBtn:hover { box-shadow: 0px 8px 20px rgba(99, 102, 241, 0.5); }
+
+  /* Bookmarks Grid & Cards */
+  .bookmarks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 24px; }
+  .bookmark-card {
+    position: relative; cursor: grab; background: #fff; padding: 20px; border-radius: 1rem;
+    box-shadow: 0 40px 40px rgba(0,0,0,0.04); display: flex; flex-direction: column; align-items: center; gap: 12px;
+    transition: box-shadow 0.3s ease, transform 0.3s ease;
+  }
+  .bookmark-card:active { cursor: grabbing; }
+  .bookmark-card .open-link-area { cursor: pointer; }
+  .bookmark-card:hover { box-shadow: 0 8px 40px rgba(0,0,0,0.12); transform: translateY(-6px); }
+  .bookmark-icon { width: 48px; height: 48px; border-radius: 12px; background: #f3f4f6; display: flex; justify-content: center; align-items: center; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .bookmark-icon img { max-width: 28px; max-height: 28px; }
+  .bookmark-name { font-weight: 600; font-size: 1rem; text-align: center; color: #111827; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: 100%; }
+
+  /* Drag and Drop Visual Feedback */
+  .sortable-ghost { opacity: 0.4; background: #eef2ff; border: 2px dashed #6366f1; }
+  .sortable-drag { opacity: 1 !important; }
+
+  /* Context Menu */
+  .bookmark-context-menu { position: absolute; top: 10px; right: 14px; display: flex; gap: 8px; background: rgba(255 255 255 / 0.95); border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.10); padding: 4px 8px; opacity: 0; pointer-events: none; transition: opacity 0.15s ease; z-index: 10; cursor: default; }
+  .bookmark-card.show-context-menu .bookmark-context-menu { opacity: 1; pointer-events: auto; }
+  .bookmark-context-menu button { background: transparent; border: none; color: #6b7280; font-size: 20px; padding: 6px; cursor: pointer; border-radius: 50%; transition: background-color 0.2s ease, color 0.2s ease; }
+  .bookmark-context-menu button:hover { color: #4f46e5; background-color: #e0e7ff; }
+
+  /* Modal Styles */
+  .modal-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(17,24,39, 0.6); display: none; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(2px); }
+  .modal-backdrop.show { display: flex; }
+  .modal { background: white; border-radius: 1rem; max-width: 460px; width: 100%; padding: 28px 32px 32px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); font-size: 1rem; color: #374151; display: flex; flex-direction: column; }
+  .modal h2 { margin: 0 0 18px 0; font-weight: 700; font-size: 1.6rem; }
+  .modal label { margin-bottom: 6px; color: #6b7280; font-weight: 600; }
+  .modal input { width:100%; padding: 12px 14px; border-radius: 0.5rem; border: 1.5px solid #d1d5db; font-size: 1rem; }
+  .modal .modal-actions { margin-top: 24px; display: flex; justify-content: flex-end; gap: 12px; }
+  .modal button { padding: 12px 22px; border-radius: 0.75rem; font-weight: 600; font-size: 1rem; border: none; cursor: pointer; transition: background-color 0.3s ease; }
+  .modal button.cancel-btn { background: #f3f4f6; color: #374151; }
+  .modal button.cancel-btn:hover { background: #e5e7eb; }
+  .modal button.submit-btn { background: #6366f1; color: white; }
+  .modal button.submit-btn:hover { background: #4f46e5; }
+
+  /* Responsive Styles */
+  @media (max-width: 992px) {
+    header.bookmarks-header { flex-direction: column; align-items: stretch; gap: 20px; }
+    header.bookmarks-header h1 { text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div class="app-container" role="main">
+  <header class="bookmarks-header">
+    
+    <!-- RESTORED ORIGINAL HEADING -->
+    <h2>(One Pilot)</h2>
+
+    <div><label for="bookmarkNameInput">Bookmark Name</label><input type="text" id="bookmarkNameInput" placeholder="Press Enter to add" /></div>
+    <div><label for="bookmarkUrlInput">Bookmark URL</label><input type="url" id="bookmarkUrlInput" placeholder="Press Enter to add" /></div>
+    <div><label for="searchInput">Search Bookmarks</label><input type="search" id="searchInput" placeholder="Search and Press Enter to Open" /></div>
+    <div><button id="addBookmarkBtn">Add Bookmark</button></div>
+  </header>
+  
+  <nav class="tabs-nav" id="tabsNavContainer"></nav>
+  <section class="bookmarks-grid" id="bookmarksGrid"></section>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h2 id="modalTitle">Add Bookmark</h2>
+    <form id="bookmarkForm" novalidate>
+      <label for="modalBookmarkName">Bookmark Name</label><input type="text" id="modalBookmarkName" required placeholder="Example: Google" />
+      <label for="modalBookmarkUrl" style="margin-top: 16px;">Bookmark URL</label><input type="url" id="modalBookmarkUrl" required placeholder="https://www.google.com" />
+      <div class="modal-actions"><button type="button" class="cancel-btn" id="cancelModalBtn">Cancel</button><button type="submit" class="submit-btn" id="submitModalBtn">Save</button></div>
+    </form>
+  </div>
+</div>
+
+<script>
+(() => {
+    const $ = id => document.getElementById(id);
+    const elements = {
+        grid: $('bookmarksGrid'), addBtn: $('addBookmarkBtn'), searchInput: $('searchInput'),
+        nameInput: $('bookmarkNameInput'), urlInput: $('bookmarkUrlInput'), modalBackdrop: $('modalBackdrop'),
+        form: $('bookmarkForm'), modalTitle: $('modalTitle'), modalName: $('modalBookmarkName'),
+        modalUrl: $('modalBookmarkUrl'), cancelBtn: $('cancelModalBtn'), submitBtn: $('submitModalBtn'),
+        tabsNav: $('tabsNavContainer'),
+    };
+
+    let allBookmarks = {};
+    let activeTab = null;
+    let contextMenuVisibleCard = null;
+
+    const utils = {
+        generateUUID: () => ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)),
+        getFaviconUrl: url => {
+            const specialIcons = {
+                'mail.google.com': 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48ZyBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjYiPjxwYXRoIGZpbGw9IiNFQTQzMzUiIGQ9Ik0yMCAxMTJWMzNIMTA4VjExMloiLz48cGF0aCBmaWxsPSIjRjFCRUI1IiBkPSJNMjAgMzdMMTQgMjcgMTE0IDI3IDEwOCAzN1oiLz48cGF0aCBmaWxsPSIjQzVDNUM1IiBkPSJNMTE0IDI3SDE0TC41IDM4LjVMMS41IDExMiAwIDExOC41IDE0IDEyOEgxMTRMMTI4IDExMy41IDEyMy41IDM4WiIvPjxwYXRoIGZpbGw9IiNFNkU2RTYiIGQ9Ik0xMDggMzdMMTIzLjUgMzhMMTE0IDI3WiIvPjxwYXRoIHN0cm9rZT0iI0Q2NDAyOCIgZD0iTTIwIDM3IDEwOCAzN1YxMTJIMjBaTTIwIDM3IDY0IDcyIDEwOCAzN1oiLz48cGF0aCBzdHJva2U9IiNGRkYiIGQ9Ik0xMDggMzdMMTE0IDI3Ii8+PC9nPjwvc3ZnPg==',
+                'gmail.com': 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48ZyBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjYiPjxwYXRoIGZpbGw9IiNFQTQzMzUiIGQ9Ik0yMCAxMTJWMzNIMTA4VjExMloiLz48cGF0aCBmaWxsPSIjRjFCRUI1IiBkPSJNMjAgMzdMMTQgMjcgMTE0IDI3IDEwOCAzN1oiLz48cGF0aCBmaWxsPSIjQzVDNUM1IiBkPSJNMTE0IDI3SDE0TC41IDM4LjVMMS41IDExMiAwIDExOC41IDE0IDEyOEgxMTRMMTI4IDExMy41IDEyMy41IDM4WiIvPjxwYXRoIGZpbGw9IiNFNkU2RTYiIGQ9Ik0xMDggMzdMMTIzLjUgMzhMMTE0IDI3WiIvPjxwYXRoIHN0cm9rZT0iI0Q2NDAyOCIgZD0iTTIwIDM3IDEwOCAzN1YxMTJIMjBaTTIwIDM3IDY0IDcyIDEwOCAzN1oiLz48cGF0aCBzdHJva2U9IiNGRkYiIGQ9Ik0xMDggMzdMMTE0IDI3Ii8+PC9nPjwvc3ZnPg=='
+            };
+            const defaultIcon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAAXNSR0IArs4c6QAAARlJREFUaEPt1tENwjAQRdGvClACdJAUkAIl0AE6QAnYQVaCDpIOkAR6qH+U2CrZH5TcyZr/s+xI7n7ex+653z2/3AFQRQE/dsAvz30ADgB2Vut+wGgDABoAlAtg3Q3gGQC1AcAsgB1wB+gBf+4BwDoA9KkF2AlAswB2ASgVwF4BWgVwD0CnAXgH4J8DbC3AFgA0D+AeAFsJcBcAjQK4BQCvANgrQJcA9AqQzwDwFeBbAPgK8CMA/AjwnwD8C/CXAPwL8JsA/AnwqwCvA7gEYNUA7gWw0gDuAbDSAO4FsNIAdwCstAAvgFZaATaBW2kFNkKttAJtoFZaATfQSW2k/r+iM20T/k0BlAVQFQBVAFQBURVAfQBMBdBlB1QBZP8B6ACzDd2rQ84AAAAASUVORK5CYII=';
+
+            try {
+                const hostname = new URL(url).hostname.replace('www.', '');
+                if (specialIcons[hostname]) return specialIcons[hostname];
+                return `https://www.google.com/s2/favicons?domain=${hostname}&sz=64`;
+            } catch { return defaultIcon; }
+        },
+        isValidHttpUrl: str => { try { const u = new URL(str); return u.protocol === "http:" || u.protocol === "https:"; } catch { return false; }},
+        persist: () => localStorage.setItem('allBookmarks', JSON.stringify(allBookmarks)),
+        load: () => {
+            const data = localStorage.getItem('allBookmarks');
+            if (data && Object.keys(JSON.parse(data)).length > 0) { allBookmarks = JSON.parse(data); } 
+            else { allBookmarks = { 'Daily': [
+                    { id: utils.generateUUID(), name: 'Google', url: 'https://www.google.com' },
+                    { id: utils.generateUUID(), name: 'YouTube', url: 'https://www.youtube.com' },
+                    { id: utils.generateUUID(), name: 'WhatsApp', url: 'https://web.whatsapp.com/' },
+                    { id: utils.generateUUID(), name: 'Gmail', url: 'https://mail.google.com' },
+                    { id: utils.generateUUID(), name: 'ChatGPT', url: 'https://chatgpt.com/' }
+                ]}; utils.persist();
+            }
+            activeTab = Object.keys(allBookmarks)[0] || null;
+        }
+    };
+
+    const renderBookmarks = () => {
+        elements.grid.innerHTML = '';
+        if (!activeTab) { elements.grid.innerHTML = `<p style="grid-column: 1/-1; text-align: center;">Add a tab to start!</p>`; return; }
+        const currentBookmarks = allBookmarks[activeTab] || [];
+        const term = elements.searchInput.value.trim().toLowerCase();
+        const filtered = term ? currentBookmarks.filter(bm => bm.name.toLowerCase().includes(term)) : currentBookmarks;
+        if (filtered.length === 0) { elements.grid.innerHTML = `<p style="grid-column: 1/-1; text-align: center;">No bookmarks found.</p>`; return; }
+        filtered.forEach(createBookmarkCard);
+    };
+
+    const createBookmarkCard = (bookmark) => {
+        const card = document.createElement('article');
+        card.className = 'bookmark-card'; card.dataset.id = bookmark.id;
+        card.innerHTML = `
+            <div class="bookmark-icon open-link-area"><img src="${utils.getFaviconUrl(bookmark.url)}" alt="" loading="lazy"/></div>
+            <div class="bookmark-name open-link-area" title="${bookmark.name}">${bookmark.name}</div>
+            <div class="bookmark-context-menu"><button class="material-icons" data-action="edit">edit</button><button class="material-icons" data-action="delete">delete</button></div>`;
+        
+        // FIX 1: Replaced window.open with window.location.href to open in the same tab.
+        card.addEventListener('click', e => !e.target.closest('.bookmark-context-menu') && (window.location.href = bookmark.url));
+        
+        card.addEventListener('contextmenu', e => { e.preventDefault(); contextMenu.show(card); });
+        card.querySelector('.bookmark-context-menu').addEventListener('click', e => {
+            const action = e.target.dataset.action;
+            if (action === 'edit') modal.openForEdit(bookmark);
+            if (action === 'delete') actions.deleteBookmark(bookmark.id);
+            contextMenu.hide(card);
+        });
+        elements.grid.appendChild(card);
+    };
+
+    const renderTabs = () => {
+        elements.tabsNav.innerHTML = '';
+        Object.keys(allBookmarks).forEach(name => {
+            const button = document.createElement('button');
+            button.className = 'tab-button'; button.dataset.tab = name;
+            button.innerHTML = `<span class="tab-name">${name}</span><span class="delete-tab-btn" data-tab-name="${name}">&times;</span>`;
+            if (name === activeTab) button.classList.add('active');
+            
+            const tabNameSpan = button.querySelector('.tab-name');
+            const deleteBtn = button.querySelector('.delete-tab-btn');
+
+            button.addEventListener('click', () => actions.switchTab(name));
+            deleteBtn.addEventListener('click', (e) => { e.stopPropagation(); actions.deleteTab(name); });
+            tabNameSpan.addEventListener('dblclick', (e) => { e.stopPropagation(); actions.makeTabEditable(tabNameSpan, name); });
+
+            elements.tabsNav.appendChild(button);
+        });
+        const addBtn = document.createElement('button');
+        addBtn.id = 'addTabBtn'; addBtn.textContent = '+';
+        addBtn.addEventListener('click', actions.addTab);
+        elements.tabsNav.appendChild(addBtn);
+    };
+
+    const actions = {
+        switchTab: tabName => { if (tabName === activeTab) return; activeTab = tabName; renderTabs(); renderBookmarks(); },
+        addTab: () => {
+            const name = prompt("Enter new tab name:");
+            if (!name || !name.trim()) return;
+            const trimmed = name.trim();
+            if (allBookmarks[trimmed]) { alert("Tab name exists."); return; }
+            allBookmarks[trimmed] = []; utils.persist(); activeTab = trimmed;
+            renderTabs(); renderBookmarks();
+        },
+        deleteTab: tabName => {
+            if (Object.keys(allBookmarks).length <= 1) { alert("Cannot delete last tab."); return; }
+            if (confirm(`Delete "${tabName}" and all its bookmarks?`)) {
+                delete allBookmarks[tabName];
+                if (activeTab === tabName) activeTab = Object.keys(allBookmarks)[0];
+                utils.persist(); renderTabs(); actions.switchTab(activeTab);
+            }
+        },
+        makeTabEditable: (tabNameSpan, oldName) => {
+            const input = document.createElement('input');
+            input.type = 'text'; input.className = 'tab-edit-input'; input.value = oldName;
+            
+            const saveChanges = () => {
+                const newName = input.value.trim();
+                input.replaceWith(tabNameSpan); 
+                actions.renameTab(oldName, newName);
+            };
+            
+            input.addEventListener('blur', saveChanges);
+            input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { input.value = oldName; input.blur(); }});
+            
+            tabNameSpan.replaceWith(input);
+            input.focus(); input.select();
+        },
+        renameTab: (oldName, newName) => {
+            if (!newName || oldName === newName) { renderTabs(); return; }
+            if (allBookmarks[newName]) { alert('A tab with this name already exists.'); renderTabs(); return; }
+            
+            const newOrderedBookmarks = {};
+            for (const key in allBookmarks) { newOrderedBookmarks[key === oldName ? newName : key] = allBookmarks[key]; }
+            allBookmarks = newOrderedBookmarks;
+
+            if (activeTab === oldName) activeTab = newName;
+            
+            utils.persist();
+            renderTabs();
+        },
+        addBookmarkFromHeader: () => {
+            if (!activeTab) { alert("Please select a tab first."); return; }
+            const name = elements.nameInput.value.trim(); const url = elements.urlInput.value.trim();
+            if (!name || !utils.isValidHttpUrl(url)) { alert('Please enter a valid name and URL'); return; }
+            actions.addOrUpdateBookmark(name, url);
+            elements.nameInput.value = ''; elements.urlInput.value = '';
+        },
+        addOrUpdateBookmark: (name, url, id = null) => {
+            let editMode = id !== null;
+            if (editMode) allBookmarks[activeTab] = allBookmarks[activeTab].map(bm => bm.id === id ? { ...bm, name, url } : bm);
+            else allBookmarks[activeTab].push({ id: utils.generateUUID(), name, url });
+            utils.persist(); renderBookmarks();
+        },
+        deleteBookmark: id => { allBookmarks[activeTab] = allBookmarks[activeTab].filter(bm => bm.id !== id); utils.persist(); renderBookmarks(); }
+    };
+
+    const contextMenu = {
+        show: card => { if (contextMenuVisibleCard) contextMenu.hide(contextMenuVisibleCard); card.classList.add('show-context-menu'); contextMenuVisibleCard = card; },
+        hide: card => { if (!card) return; card.classList.remove('show-context-menu'); if (contextMenuVisibleCard === card) contextMenuVisibleCard = null; }
+    };
+
+    const modal = {
+        open: () => elements.modalBackdrop.classList.add('show'),
+        close: () => elements.modalBackdrop.classList.remove('show'),
+        openForAdd: () => {
+            if (!activeTab) { alert("Create a tab first."); return; }
+            elements.modalTitle.textContent = 'Add Bookmark';
+            elements.form.reset();
+            elements.submitBtn.textContent = 'Add';
+            delete elements.submitBtn.dataset.editingId;
+            modal.open();
+        },
+        openForEdit: bookmark => {
+            elements.modalTitle.textContent = 'Edit Bookmark';
+            elements.modalName.value = bookmark.name;
+            elements.modalUrl.value = bookmark.url;
+            elements.submitBtn.dataset.editingId = bookmark.id;
+            elements.submitBtn.textContent = 'Save';
+            modal.open();
+        }
+    };
+
+    const initializeDragAndDrop = () => {
+        new Sortable(elements.grid, { animation: 150, ghostClass: 'sortable-ghost', onEnd: evt => { const item = allBookmarks[activeTab].splice(evt.oldIndex, 1)[0]; allBookmarks[activeTab].splice(evt.newIndex, 0, item); utils.persist(); } });
+        new Sortable(elements.tabsNav, { animation: 150, ghostClass: 'sortable-ghost', filter: '#addTabBtn, .tab-edit-input', onEnd: evt => { const names = Object.keys(allBookmarks); const moved = names.splice(evt.oldIndex, 1)[0]; names.splice(evt.newIndex, 0, moved); const newOrdered = {}; names.forEach(name => { newOrdered[name] = allBookmarks[name]; }); allBookmarks = newOrdered; utils.persist(); renderTabs(); } });
+    };
+    
+    // --- Event Listeners ---
+    elements.addBtn.addEventListener('click', modal.openForAdd);
+    elements.searchInput.addEventListener('input', renderBookmarks);
+    elements.cancelBtn.addEventListener('click', modal.close);
+    document.addEventListener('click', e => contextMenuVisibleCard && !contextMenuVisibleCard.contains(e.target) && contextMenu.hide(contextMenuVisibleCard));
+    
+    elements.form.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = elements.modalName.value.trim(); const url = elements.modalUrl.value.trim();
+        if (!name || !utils.isValidHttpUrl(url)) { alert('Please enter a valid name and URL.'); return; }
+        const editingId = elements.submitBtn.dataset.editingId || null;
+        actions.addOrUpdateBookmark(name, url, editingId);
+        modal.close();
+    });
+    
+    elements.searchInput.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const term = elements.searchInput.value.trim().toLowerCase();
+        if (!term) return;
+        const filtered = (allBookmarks[activeTab] || []).filter(bm => bm.name.toLowerCase().includes(term));
+        
+        // FIX 2: Replaced window.open with window.location.href here as well.
+        if (filtered.length > 0) window.location.href = filtered[0].url;
+    });
+
+    [elements.nameInput, elements.urlInput].forEach(input => {
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); actions.addBookmarkFromHeader(); }
+        });
+    });
+
+    // --- Initialization ---
+    const init = () => { utils.load(); renderTabs(); renderBookmarks(); initializeDragAndDrop(); };
+    init();
+})();
+</script>
+</body>
+</html>
